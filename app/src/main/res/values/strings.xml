@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FocusGuard</string>
+    <string name="service_description">FocusGuard watches for endless short-video feeds (Reels, Shorts, TikTok) and adult content, and sends you back to the home screen with a motivational quote. Nothing leaves your phone.</string>
+</resources>

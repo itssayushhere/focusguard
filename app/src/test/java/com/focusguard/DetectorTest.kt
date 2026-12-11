@@ -1,0 +1,23 @@
+package com.focusguard
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DetectorTest {
+    @Test fun tiktokIsAlwaysShortVideo() =
+        assertTrue(Detector.isShortVideoFeed("com.zhiliaoapp.musically", emptyList()))
+
+    @Test fun instagramReelsDetectedByViewId() =
+        assertTrue(Detector.isShortVideoFeed("com.instagram.android", listOf("com.instagram.android:id/clips_viewer_view_pager")))
+
+    @Test fun youtubeShortsDetectedByViewId() =
+        assertTrue(Detector.isShortVideoFeed("com.google.android.youtube", listOf("com.google.android.youtube:id/reel_recycler")))
+
+    @Test fun normalInstagramFeedAllowed() =
+        assertFalse(Detector.isShortVideoFeed("com.instagram.android", listOf("com.instagram.android:id/row_feed_photo")))
+
+    @Test fun adultUrlDetected() = assertTrue(Detector.isAdult("https://www.PornHub.com/view"))
+
+    @Test fun normalTextAllowed() = assertFalse(Detector.isAdult("Kotlin coroutines tutorial — Android Developers"))
+}
