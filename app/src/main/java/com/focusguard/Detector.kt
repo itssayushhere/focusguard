@@ -8,6 +8,13 @@ object Detector {
         "com.ss.android.ugc.trill", // TikTok (some regions)
     )
 
+    /** Pre-selected in the app picker until the user changes it. */
+    val DEFAULT_WATCHED = SHORTS_APPS + setOf(
+        "com.instagram.android", "com.google.android.youtube", "com.snapchat.android",
+        "com.android.chrome", "org.mozilla.firefox", "com.sec.android.app.sbrowser",
+        "com.opera.browser", "com.brave.browser", "com.microsoft.emmx",
+    )
+
     // shortcut: matched against view resource ids, which apps rename on updates; refresh this list when detection stops working.
     private val SHORTS_VIEW_IDS = listOf(
         "clips_viewer",       // Instagram Reels
@@ -23,8 +30,9 @@ object Detector {
         "sex video", "nude video", "nudes",
     )
 
-    fun isShortVideoFeed(pkg: String, viewIds: Collection<String>): Boolean =
-        pkg in SHORTS_APPS || viewIds.any { id -> SHORTS_VIEW_IDS.any { id.contains(it, ignoreCase = true) } }
+    /** viewIds is a lambda so the screen is only walked when the package alone doesn't decide. */
+    fun isShortVideoFeed(pkg: String, viewIds: () -> Collection<String>): Boolean =
+        pkg in SHORTS_APPS || viewIds().any { id -> SHORTS_VIEW_IDS.any { id.contains(it, ignoreCase = true) } }
 
     fun isAdult(text: String): Boolean {
         val t = text.lowercase()

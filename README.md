@@ -7,10 +7,17 @@ An Android app that helps you quit doomscrolling and porn.
 
 Everything runs on the phone. No internet permission, nothing is collected.
 
+## Only the apps you pick
+On the main screen, tick the apps to watch: social apps for the scroll blocker, browsers for the porn blocker. Common ones are ticked by default.
+Android delivers screen events **only from those apps** to FocusGuard, so in every other app it does nothing and uses no battery.
+There is no extra background service or notification: Android keeps the accessibility service running by itself and restarts it after a reboot.
+
 ## How it works
 An Android `AccessibilityService` (`GuardService`) reads the current screen:
 - scroll events + the view IDs of short-video players → block (`Detector.isShortVideoFeed`)
-- on-screen text, checked once a second → block if an adult term matches (`Detector.isAdult`)
+- on-screen text, checked at most once a second → block if an adult term matches (`Detector.isAdult`)
+
+Battery: events come only from watched apps, at most 2 per second (`notificationTimeout`). The screen is only read when needed (never for TikTok scrolls), and each read stops at 800 elements.
 
 Edit the lists in `app/src/main/java/com/focusguard/Detector.kt` to add apps, view IDs or words.
 

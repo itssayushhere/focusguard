@@ -2,6 +2,7 @@ package com.focusguard
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -9,6 +10,26 @@ import android.view.accessibility.AccessibilityNodeInfo
 class GuardService : AccessibilityService() {
     private var lastBlock = 0L
     private var lastTextScan = 0L
+
+    // Held in a field: SharedPreferences keeps listeners weakly.
+    private val watchListListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyWatchList() }
+
+    override fun onServiceConnected() {
+        WatchList.prefs(this).registerOnSharedPreferenceChangeListener(watchListListener)
+        applyWatchList()
+    }
+
+    override fun onDestroy() {
+        WatchList.prefs(this).unregisterOnSharedPreferenceChangeListener(watchListListener)
+        super.onDestroy()
+    }
+
+    /** The system then only wakes this service for the chosen apps; every other app costs nothing. */
+    private fun applyWatchList() {
+        // An empty filter means "all apps", so with nothing picked we watch only ourselves (ignored below).
+        val pkgs = WatchList.get(this).ifEmpty { setOf(packageName) }
+        serviceInfo = serviceInfo.apply { packageNames = pkgs.toTypedArray() }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
@@ -18,7 +39,7 @@ class GuardService : AccessibilityService() {
 
         val reason = when {
             event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
-                Detector.isShortVideoFeed(pkg, collect(rootInActiveWindow).first) -> BlockActivity.REASON_SCROLL
+                Detector.isShortVideoFeed(pkg) { collect(rootInActiveWindow).first } -> BlockActivity.REASON_SCROLL
             // Text scan walks the whole screen, so throttle it.
             now - lastTextScan > SCAN_INTERVAL_MS -> {
                 lastTextScan = now
