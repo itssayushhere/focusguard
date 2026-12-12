@@ -12,6 +12,8 @@ Everything runs on the phone. No internet permission, nothing is collected.
 
 - **Uninstall block**: tap *Block uninstalling (device admin)* on the main screen and activate. Android then refuses to uninstall FocusGuard until it is deactivated under Settings → Security → Device admin apps, and that page also goes through the pause screen.
 
+- **Planner**: TODAY has your tasks (unfinished ones carry over) and today's habits to tick, with streaks. MONTH has goals for the month and daily habits with a start and end date. Stored only on the phone (`planner.json`).
+
 ## Only the apps you pick
 On the main screen, tick the apps to watch: social apps for the scroll blocker, browsers for the porn blocker. Common ones are ticked by default.
 Android delivers screen events **only from those apps** to FocusGuard, so in every other app it does nothing and uses no battery.

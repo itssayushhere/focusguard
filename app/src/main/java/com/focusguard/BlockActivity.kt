@@ -2,7 +2,6 @@ package com.focusguard
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -10,11 +9,13 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 class BlockActivity : Activity() {
+    private lateinit var kicker: TextView
     private lateinit var title: TextView
     private lateinit var quote: TextView
     private lateinit var reflect: TextView
@@ -31,16 +32,13 @@ class BlockActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = TextView(this).apply {
-            textSize = 30f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        kicker = Ui.label(this, "")
+        title = Ui.title(this, "", 46f).apply { setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8)) }
+        quote = Ui.body(this, "", Ui.PAPER).apply {
+            textSize = 18f; setPadding(Ui.dp(context, 16), 0, 0, 0)
         }
-        quote = TextView(this).apply {
-            textSize = 19f; setTextColor(Color.parseColor("#C8C8D0")); gravity = Gravity.CENTER
-            setPadding(0, 64, 0, 64)
-        }
-        reflect = TextView(this).apply {
-            textSize = 16f; setTextColor(Color.parseColor("#E8E8F0"))
-            setPadding(0, 0, 0, 48)
+        reflect = Ui.body(this, "").apply {
+            setPadding(0, 0, 0, Ui.dp(context, 24))
             text = "Be honest with yourself for a moment:\n\n" +
                 "• Is an urge making this decision for you right now?\n" +
                 "• How did you feel the last time you gave in?\n" +
@@ -49,27 +47,38 @@ class BlockActivity : Activity() {
                 "You set up FocusGuard on a clear-headed day. Trust that version of you. " +
                 "If you still want to go ahead, wait for the timer and type:\n\n\"$PHRASE\""
         }
-        val back = Button(this).apply { text = "Back to focus"; setOnClickListener { leave() } }
-        phrase = EditText(this).apply {
-            hint = "Type the sentence above"
-            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        val back = Ui.button(this, "Back to focus") { leave() }
+        phrase = Ui.input(this, "Type the sentence above").apply {
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) = updateGiveUp()
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             })
         }
-        giveUp = Button(this).apply { setOnClickListener { giveUp() } }
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#101018"))
+        giveUp = Ui.button(this, "", primary = false) { giveUp() }
+        val c = this
+        val root = ScrollView(this).apply {
+            setBackgroundColor(Ui.INK)
             isFillViewport = true
-            addView(LinearLayout(this@BlockActivity).apply {
+            addView(LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(72, 72, 72, 72)
-                addView(title); addView(quote); addView(reflect); addView(back); addView(phrase); addView(giveUp)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(Ui.dp(c, 24), Ui.dp(c, 32), Ui.dp(c, 24), Ui.dp(c, 32))
+                addView(ImageView(c).apply { setImageResource(R.drawable.ic_logo) }, LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)))
+                addView(kicker); addView(title)
+                addView(View(c).apply { setBackgroundColor(Ui.AMBER) }, LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 4)))
+                addView(Ui.gap(c, 28))
+                // Quote with a pink bar on its left, like the site's call-outs.
+                addView(LinearLayout(c).apply {
+                    addView(View(c).apply { setBackgroundColor(Ui.SIGNAL) }, LinearLayout.LayoutParams(Ui.dp(c, 3), -1))
+                    addView(quote, LinearLayout.LayoutParams(0, -2, 1f))
+                })
+                addView(Ui.gap(c, 28))
+                addView(reflect); addView(back); addView(Ui.gap(c, 24)); addView(phrase); addView(Ui.gap(c, 10)); addView(giveUp)
             })
-        })
+        }
+        setContentView(root)
+        Ui.edgeToEdge(this, root)
         show(intent)
     }
 
@@ -104,6 +113,11 @@ class BlockActivity : Activity() {
             REASON_ADULT -> "Close it.\nYou are stronger than this urge."
             REASON_SCROLL -> "Stop watching this brain rot.\nFocus."
             else -> "Wait.\nWhy are you doing this?"
+        }.uppercase()
+        kicker.text = when (reason) {
+            REASON_ADULT -> "SIGNAL BLOCKED // ADULT CONTENT"
+            REASON_SCROLL -> "SIGNAL BLOCKED // ENDLESS FEED"
+            else -> "OVERRIDE REQUESTED // COOL DOWN"
         }
         for (v in listOf(reflect, phrase, giveUp)) v.visibility = if (pause) View.VISIBLE else View.GONE
         giveUp.removeCallbacks(tick)
@@ -118,6 +132,7 @@ class BlockActivity : Activity() {
     private fun updateGiveUp() {
         val typed = phrase.text.toString().trim().equals(PHRASE, ignoreCase = true)
         giveUp.isEnabled = secondsLeft <= 0 && typed
+        giveUp.alpha = if (giveUp.isEnabled) 1f else 0.45f
         giveUp.text = when {
             secondsLeft > 0 -> "Think about it… %d:%02d".format(secondsLeft / 60, secondsLeft % 60)
             reason == REASON_UNTICK -> "Stop watching this app"
