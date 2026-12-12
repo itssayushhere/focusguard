@@ -3,6 +3,8 @@ package com.focusguard
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -10,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 class GuardService : AccessibilityService() {
     private var lastBlock = 0L
     private var lastTextScan = 0L
+    private val handler = Handler(Looper.getMainLooper())
 
     // Held in a field: SharedPreferences keeps listeners weakly.
     private val watchListListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyWatchList() }
@@ -20,15 +23,15 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         WatchList.prefs(this).unregisterOnSharedPreferenceChangeListener(watchListListener)
         super.onDestroy()
     }
 
     /** The system then only wakes this service for the chosen apps; every other app costs nothing. */
     private fun applyWatchList() {
-        // An empty filter means "all apps", so with nothing picked we watch only ourselves (ignored below).
-        val pkgs = WatchList.get(this).ifEmpty { setOf(packageName) }
-        serviceInfo = serviceInfo.apply { packageNames = pkgs.toTypedArray() }
+        // Settings and the uninstaller are always watched, so turning us off or uninstalling hits the pause screen.
+        serviceInfo = serviceInfo.apply { packageNames = (WatchList.get(this@GuardService) + Detector.GUARD_PKGS).toTypedArray() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -44,18 +47,29 @@ class GuardService : AccessibilityService() {
             // Text scan walks the whole screen, so throttle it.
             now - lastTextScan > SCAN_INTERVAL_MS -> {
                 lastTextScan = now
-                if (Detector.isAdult(collect(rootInActiveWindow).second)) BlockActivity.REASON_ADULT else null
+                val text = collect(rootInActiveWindow).second
+                when {
+                    pkg in Detector.GUARD_PKGS ->
+                        if (Detector.isTamper(text) && !WatchList.isUnlocked(this)) BlockActivity.REASON_GUARD else null
+                    Detector.isAdult(text) -> BlockActivity.REASON_ADULT
+                    else -> null
+                }
             }
             else -> null
         } ?: return
 
         lastBlock = now
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        startActivity(
-            Intent(this, BlockActivity::class.java)
-                .putExtra(BlockActivity.EXTRA_REASON, reason)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        // Back closes the video player (Home from a playing video makes it picture-in-picture).
+        // No Home here: Android blocks starting activities for ~5 s after Home, so the quote screen
+        // covers the app instead and sends you home itself.
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        handler.postDelayed({
+            startActivity(
+                Intent(this, BlockActivity::class.java)
+                    .putExtra(BlockActivity.EXTRA_REASON, reason)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }, BACK_DELAY_MS)
     }
 
     /** Walks the window tree (bounded) and returns (view ids, visible text). */
@@ -67,9 +81,12 @@ class GuardService : AccessibilityService() {
         var visited = 0
         while (stack.isNotEmpty() && visited++ < MAX_NODES) {
             val n = stack.removeLast()
-            n.viewIdResourceName?.let { ids += it }
-            n.text?.let { text.append(it).append(' ') }
-            n.contentDescription?.let { text.append(it).append(' ') }
+            // Only what is on screen: Snapchat keeps its Spotlight and Discover pages loaded off screen.
+            if (n.isVisibleToUser) {
+                n.viewIdResourceName?.let { ids += it }
+                n.text?.let { text.append(it).append(' ') }
+                n.contentDescription?.let { text.append(it).append(' ') }
+            }
             for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
         }
         return ids to text.toString()
@@ -79,6 +96,7 @@ class GuardService : AccessibilityService() {
 
     companion object {
         private const val COOLDOWN_MS = 2_000L
+        private const val BACK_DELAY_MS = 300L
         private const val SCAN_INTERVAL_MS = 1_000L
         private const val MAX_NODES = 800
     }
