@@ -49,7 +49,7 @@ class BlockActivity : Activity() {
                 "You set up FocusGuard on a clear-headed day. Trust that version of you. " +
                 "If you still want to go ahead, wait for the timer and type:\n\n\"$PHRASE\""
         }
-        val back = Button(this).apply { text = "Back to focus"; setOnClickListener { finish() } }
+        val back = Button(this).apply { text = "Back to focus"; setOnClickListener { leave() } }
         phrase = EditText(this).apply {
             hint = "Type the sentence above"
             setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -78,6 +78,17 @@ class BlockActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         show(intent)
+    }
+
+    @Deprecated("Still called with targetSdk 35 while predictive back is not opted in.")
+    override fun onBackPressed() = leave()
+
+    /** Home, not back into the app that was blocked. Unticking came from our own screen, so it just closes. */
+    private fun leave() {
+        if (reason != REASON_UNTICK) {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        finish()
     }
 
     override fun onDestroy() {

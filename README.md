@@ -39,6 +39,7 @@ Open FocusGuard → **Open accessibility settings** → FocusGuard → turn it o
 On Android 13+, sideloaded apps may need: App info → ⋮ → *Allow restricted settings* first.
 
 ## Limits
+- Xiaomi/MIUI and some other phones block apps from opening screens in the background: if the quote screen doesn't show, allow FocusGuard *Display pop-up windows while running in the background* (App info → Other permissions).
 - Porn detection is text-based (words and domains); it does not look at images.
 - Reels/Shorts are detected by the apps' internal view IDs, which can change when those apps update. If blocking stops, update `SHORTS_VIEW_IDS`.
 - The pause screen adds friction, it is not a lock: after the wait you can still turn it off. Safe Mode also turns it off (Device admin apps can then be deactivated there).

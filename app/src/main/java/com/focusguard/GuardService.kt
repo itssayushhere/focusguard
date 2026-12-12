@@ -58,11 +58,11 @@ class GuardService : AccessibilityService() {
         } ?: return
 
         lastBlock = now
-        // Back first closes the video player: Home straight from a playing video makes YouTube and
-        // browsers shrink it into picture-in-picture instead of closing it.
+        // Back closes the video player (Home from a playing video makes it picture-in-picture).
+        // No Home here: Android blocks starting activities for ~5 s after Home, so the quote screen
+        // covers the app instead and sends you home itself.
         performGlobalAction(GLOBAL_ACTION_BACK)
         handler.postDelayed({
-            performGlobalAction(GLOBAL_ACTION_HOME)
             startActivity(
                 Intent(this, BlockActivity::class.java)
                     .putExtra(BlockActivity.EXTRA_REASON, reason)
