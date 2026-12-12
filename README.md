@@ -7,7 +7,8 @@ An Android app that helps you quit doomscrolling and porn.
 
 Everything runs on the phone. No internet permission, nothing is collected.
 
-- **Hard to quit**: unticking an app, opening FocusGuard's App info (Uninstall / Force stop), its Accessibility on/off page, or the uninstall dialog sends you to a pause screen. It shows a quote, asks why you're doing this, then makes you wait 30 seconds and type *"I am sure and I will not regret this"*. Only then does it remove the tick, or let you turn FocusGuard off or uninstall it for the next 5 minutes.
+- **Ticking an app** asks you to confirm first, with a short motivational message.
+- **Hard to quit**: unticking an app, opening FocusGuard's App info (Uninstall / Force stop), its Accessibility on/off page, or the uninstall dialog sends you to a pause screen. It shows a quote, asks why you're doing this, then makes you wait 1:30 and type *"I am sure and I will not regret this"*. Only then does it remove the tick, or let you turn FocusGuard off or uninstall it for the next 5 minutes.
 
 - **Uninstall block**: tap *Block uninstalling (device admin)* on the main screen and activate. Android then refuses to uninstall FocusGuard until it is deactivated under Settings → Security → Device admin apps, and that page also goes through the pause screen.
 

@@ -108,7 +108,7 @@ class BlockActivity : Activity() {
         val typed = phrase.text.toString().trim().equals(PHRASE, ignoreCase = true)
         giveUp.isEnabled = secondsLeft <= 0 && typed
         giveUp.text = when {
-            secondsLeft > 0 -> "Think about it… ${secondsLeft}s"
+            secondsLeft > 0 -> "Think about it… %d:%02d".format(secondsLeft / 60, secondsLeft % 60)
             reason == REASON_UNTICK -> "Stop watching this app"
             else -> "Pause protection for 5 minutes"
         }
@@ -131,7 +131,7 @@ class BlockActivity : Activity() {
         const val REASON_GUARD = "guard"   // trying to turn FocusGuard off or uninstall it
         const val REASON_UNTICK = "untick" // unticking an app in the watch list
         const val PHRASE = "I am sure and I will not regret this"
-        private const val WAIT_SECONDS = 30
+        private const val WAIT_SECONDS = 90
         private const val UNLOCK_MS = 5 * 60_000L
     }
 }

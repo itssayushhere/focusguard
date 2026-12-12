@@ -1,6 +1,7 @@
 package com.focusguard
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.graphics.Color
@@ -9,6 +10,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -27,7 +29,7 @@ class MainActivity : Activity() {
             text = "FocusGuard only wakes up inside the apps you tick below. It sends you home when you " +
                 "scroll Reels, Shorts or TikTok, or when adult content shows up.\n\nTick your browsers too, " +
                 "so the porn blocker works there.\n\nUnticking an app, turning FocusGuard off or uninstalling it " +
-                "makes you stop, wait 30 seconds and think first."
+                "makes you stop, wait 1:30 and think first."
             setTextColor(Color.parseColor("#C8C8D0")); textSize = 15f; gravity = Gravity.CENTER
             setPadding(0, 0, 0, 24)
         }
@@ -54,6 +56,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#101018"))
             setPadding(48, 72, 48, 24)
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_logo) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 220))
             addView(status); addView(info); addView(open); addView(admin); addView(header)
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
@@ -81,9 +85,21 @@ class MainActivity : Activity() {
         list.setOnItemClickListener { _, _, i, _ ->
             val pkg = apps[i].first
             if (list.isItemChecked(i)) {
-                watched += pkg
-                // Keep defaults that aren't installed, so they work if installed later.
-                WatchList.set(this, watched)
+                list.setItemChecked(i, false) // ticked only once confirmed
+                AlertDialog.Builder(this)
+                    .setTitle("Protect yourself from ${apps[i].second}?")
+                    .setMessage("Are you sure you want to do this? FocusGuard will step in whenever " +
+                        "${apps[i].second} starts stealing your time or pulling you toward things you'll regret.\n\n" +
+                        "Every no to a cheap dopamine hit is a yes to the person you want to become. " +
+                        "Unticking it later will take 1:30 of waiting and thinking.")
+                    .setPositiveButton("Confirm") { _, _ ->
+                        list.setItemChecked(i, true)
+                        watched += pkg
+                        // Keep defaults that aren't installed, so they work if installed later.
+                        WatchList.set(this, watched)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             } else {
                 // Unticking goes through the pause screen, which removes the app if you get through it.
                 list.setItemChecked(i, true)
