@@ -57,6 +57,7 @@ class MainActivity : Activity() {
         super.onResume()
         loadApps() // reload ticks: the pause screen may have removed one
         render()
+        Cloud.sync(this, planner) { planner = it; render() }
     }
 
     private fun render() {
@@ -119,6 +120,7 @@ class MainActivity : Activity() {
 
     private fun save() {
         planner.save(this)
+        Cloud.push(this, planner)
         render()
     }
 
@@ -241,6 +243,32 @@ class MainActivity : Activity() {
 
     private fun guard() {
         intro("Shield // status", "Guard")
+        val user = Cloud.user(this)
+        section(Ui.card(this, "Cloud backup", if (user != null) "■ synced" else "■ off",
+            headingColor = if (user != null) Ui.CYAN else Ui.AMBER).apply {
+            if (user == null) {
+                addView(Ui.body(context, "Sign in with Google to back up your tasks, goals and habits, and get them back on a new phone."))
+                addView(Ui.gap(context, 12))
+                addView(Ui.button(context, "Sign in with Google") {
+                    Cloud.signIn(this@MainActivity) { error ->
+                        if (error != null) android.widget.Toast.makeText(this@MainActivity, error, android.widget.Toast.LENGTH_LONG).show()
+                        else Cloud.sync(this@MainActivity, planner) { planner = it; render() }
+                        render()
+                    }
+                })
+            } else {
+                addView(Ui.body(context, "Signed in as ${user.email ?: user.displayName ?: "Google account"}. Every change is backed up."))
+                addView(Ui.gap(context, 12))
+                addView(Ui.button(context, "Sign out", primary = false) {
+                    AlertDialog.Builder(this@MainActivity, android.R.style.Theme_Material_Dialog_Alert)
+                        .setTitle("Sign out?")
+                        .setMessage("Your data stays on this phone, but new changes won't be backed up until you sign in again.")
+                        .setPositiveButton("Sign out") { _, _ -> Cloud.signOut(this@MainActivity); render() }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                })
+            }
+        })
         val on = serviceOn()
         val admin = getSystemService(DevicePolicyManager::class.java).isAdminActive(AdminReceiver.component(this))
         section(Ui.card(this, "Systems").apply {

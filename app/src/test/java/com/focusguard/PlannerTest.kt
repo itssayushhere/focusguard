@@ -31,4 +31,17 @@ class PlannerTest {
         ), mutableListOf(), mutableListOf())
         assertEquals(listOf("old undone", "today"), p.tasksFor(d).map { it.title })
     }
+
+    @Test fun mergeKeepsBothSidesAndAllTickedDays() {
+        val local = Planner(mutableListOf(Item(1, "local task", "2026-12-12")), mutableListOf(),
+            mutableListOf(Habit(9, "Gym", d, d.plusDays(5), mutableSetOf(d))), updatedAt = 5)
+        val cloud = Planner(mutableListOf(Item(1, "old name", "2026-12-12"), Item(2, "cloud task", "2026-12-11")),
+            mutableListOf(Item(3, "goal", "2026-12")),
+            mutableListOf(Habit(9, "Gym", d, d.plusDays(5), mutableSetOf(d.minusDays(1)))), updatedAt = 7)
+        val m = local.merge(cloud)
+        assertEquals(listOf("local task", "cloud task"), m.tasks.map { it.title })
+        assertEquals(1, m.goals.size)
+        assertEquals(setOf(d, d.minusDays(1)), m.habits.single().doneDays)
+        assertEquals(7L, m.updatedAt)
+    }
 }
