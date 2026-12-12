@@ -1,6 +1,7 @@
 package com.focusguard
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -34,6 +35,16 @@ class MainActivity : Activity() {
             text = "Open accessibility settings"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
+        val admin = Button(this).apply {
+            text = "Block uninstalling (device admin)"
+            setOnClickListener {
+                startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, AdminReceiver.component(this@MainActivity))
+                    .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        // No guard words (Detector.TAMPER_TERMS) here, or the guard would block this screen.
+                        "Keeps FocusGuard on your phone through weak moments."))
+            }
+        }
         val header = TextView(this).apply {
             text = "Apps to watch"; textSize = 18f; setTextColor(Color.WHITE)
             setPadding(0, 32, 0, 8)
@@ -43,7 +54,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#101018"))
             setPadding(48, 72, 48, 24)
-            addView(status); addView(info); addView(open); addView(header)
+            addView(status); addView(info); addView(open); addView(admin); addView(header)
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
     }
@@ -88,6 +99,8 @@ class MainActivity : Activity() {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.contains("$packageName/") == true
         loadApps() // reload ticks: the pause screen may have removed one
-        status.text = if (enabled) "✅ FocusGuard is ON" else "⚠️ FocusGuard is OFF"
+        val adminOn = getSystemService(DevicePolicyManager::class.java).isAdminActive(AdminReceiver.component(this))
+        status.text = (if (enabled) "✅ FocusGuard is ON" else "⚠️ FocusGuard is OFF") +
+            (if (adminOn) "\n🔒 Uninstall blocked" else "\n⚠️ Uninstall not blocked")
     }
 }

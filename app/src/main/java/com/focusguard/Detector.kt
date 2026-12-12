@@ -41,6 +41,7 @@ object Detector {
 
     private val TAMPER_TERMS = listOf(
         "uninstall", "force stop", "use focusguard", "stop focusguard", "clear storage", "clear data",
+        "deactivate", // device admin page, which must be turned off before uninstalling
         "watches for endless short-video", // our accessibility description, shown on its on/off page
     )
 

@@ -28,4 +28,6 @@ class DetectorTest {
     @Test fun otherAppInfoIsNotTamper() = assertFalse(Detector.isTamper("App info Chrome Open Uninstall Force stop"))
 
     @Test fun appsListIsNotTamper() = assertFalse(Detector.isTamper("All apps Chrome FocusGuard Gmail"))
+
+    @Test fun deviceAdminPageIsTamper() = assertTrue(Detector.isTamper("Device admin app FocusGuard Deactivate this device admin app"))
 }
