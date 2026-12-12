@@ -1,7 +1,10 @@
 package com.focusguard
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
@@ -15,6 +18,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var list: ListView
+    private lateinit var battery: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +37,16 @@ class MainActivity : Activity() {
             text = "Open accessibility settings"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
+        battery = Button(this).apply {
+            text = "Keep running in power saving mode"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                } catch (e: ActivityNotFoundException) {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+        }
         val header = TextView(this).apply {
             text = "Apps to watch"; textSize = 18f; setTextColor(Color.WHITE)
             setPadding(0, 32, 0, 8)
@@ -42,7 +56,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#101018"))
             setPadding(48, 72, 48, 24)
-            addView(status); addView(info); addView(open); addView(header)
+            addView(status); addView(info); addView(open); addView(battery); addView(header)
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         loadApps()
@@ -80,5 +94,7 @@ class MainActivity : Activity() {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.contains("$packageName/") == true
         status.text = if (enabled) "✅ FocusGuard is ON" else "⚠️ FocusGuard is OFF"
+        val exempt = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        battery.visibility = if (exempt) android.view.View.GONE else android.view.View.VISIBLE
     }
 }

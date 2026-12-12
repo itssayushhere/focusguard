@@ -39,7 +39,8 @@ class GuardService : AccessibilityService() {
 
         val reason = when {
             event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
-                Detector.isShortVideoFeed(pkg) { collect(rootInActiveWindow).first } -> BlockActivity.REASON_SCROLL
+                // Only the scrolled view's own subtree: Snapchat's nav bar has a "spotlight" tab on every screen.
+                Detector.isShortVideoFeed(pkg) { collect(event.source ?: rootInActiveWindow).first } -> BlockActivity.REASON_SCROLL
             // Text scan walks the whole screen, so throttle it.
             now - lastTextScan > SCAN_INTERVAL_MS -> {
                 lastTextScan = now
