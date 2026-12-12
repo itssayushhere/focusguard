@@ -7,6 +7,8 @@ An Android app that helps you quit doomscrolling and porn.
 
 Everything runs on the phone. No internet permission, nothing is collected.
 
+- **Hard to quit**: unticking an app, opening FocusGuard's App info (Uninstall / Force stop), its Accessibility on/off page, or the uninstall dialog sends you to a pause screen. It shows a quote, asks why you're doing this, then makes you wait 30 seconds and type *"I am sure and I will not regret this"*. Only then does it remove the tick, or let you turn FocusGuard off or uninstall it for the next 5 minutes.
+
 ## Only the apps you pick
 On the main screen, tick the apps to watch: social apps for the scroll blocker, browsers for the porn blocker. Common ones are ticked by default.
 Android delivers screen events **only from those apps** to FocusGuard, so in every other app it does nothing and uses no battery.
@@ -36,4 +38,5 @@ On Android 13+, sideloaded apps may need: App info → ⋮ → *Allow restricted
 ## Limits
 - Porn detection is text-based (words and domains); it does not look at images.
 - Reels/Shorts are detected by the apps' internal view IDs, which can change when those apps update. If blocking stops, update `SHORTS_VIEW_IDS`.
-- You can turn the service off in settings; this is a commitment tool, not a lock.
+- The pause screen adds friction, it is not a lock: after the wait you can still turn it off. It can also be removed with `adb`, or in Safe Mode.
+- The guard recognises English Settings labels on stock Android, Pixel, Samsung and Xiaomi. On other phones or languages, add the labels or package to `GUARD_PKGS` / `TAMPER_TERMS` in `Detector.kt`.

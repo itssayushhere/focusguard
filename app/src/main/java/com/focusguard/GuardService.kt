@@ -26,9 +26,8 @@ class GuardService : AccessibilityService() {
 
     /** The system then only wakes this service for the chosen apps; every other app costs nothing. */
     private fun applyWatchList() {
-        // An empty filter means "all apps", so with nothing picked we watch only ourselves (ignored below).
-        val pkgs = WatchList.get(this).ifEmpty { setOf(packageName) }
-        serviceInfo = serviceInfo.apply { packageNames = pkgs.toTypedArray() }
+        // Settings and the uninstaller are always watched, so turning us off or uninstalling hits the pause screen.
+        serviceInfo = serviceInfo.apply { packageNames = (WatchList.get(this@GuardService) + Detector.GUARD_PKGS).toTypedArray() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -43,7 +42,13 @@ class GuardService : AccessibilityService() {
             // Text scan walks the whole screen, so throttle it.
             now - lastTextScan > SCAN_INTERVAL_MS -> {
                 lastTextScan = now
-                if (Detector.isAdult(collect(rootInActiveWindow).second)) BlockActivity.REASON_ADULT else null
+                val text = collect(rootInActiveWindow).second
+                when {
+                    pkg in Detector.GUARD_PKGS ->
+                        if (Detector.isTamper(text) && !WatchList.isUnlocked(this)) BlockActivity.REASON_GUARD else null
+                    Detector.isAdult(text) -> BlockActivity.REASON_ADULT
+                    else -> null
+                }
             }
             else -> null
         } ?: return

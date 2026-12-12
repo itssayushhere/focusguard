@@ -13,6 +13,8 @@ object Detector {
         "com.instagram.android", "com.google.android.youtube", "com.snapchat.android",
         "com.android.chrome", "org.mozilla.firefox", "com.sec.android.app.sbrowser",
         "com.opera.browser", "com.brave.browser", "com.microsoft.emmx",
+        "com.duckduckgo.mobile.android", "com.kiwibrowser.browser", "com.vivaldi.browser",
+        "com.UCMobile.intl", "com.mi.globalbrowser", "com.opera.mini.native",
     )
 
     // shortcut: matched against view resource ids, which apps rename on updates; refresh this list when detection stops working.
@@ -29,6 +31,24 @@ object Detector {
         "onlyfans", "chaturbate", "stripchat", "spankbang", "hentai", "rule34", "nsfw",
         "sex video", "nude video", "nudes",
     )
+
+    /** System screens where FocusGuard can be turned off or uninstalled; always watched, whatever the user ticks. */
+    // shortcut: AOSP/Google/Samsung/Xiaomi packages and English labels only; add your phone's settings package or translated labels if the guard misses.
+    val GUARD_PKGS = setOf(
+        "com.android.settings", "com.google.android.packageinstaller", "com.android.packageinstaller",
+        "com.miui.securitycenter",
+    )
+
+    private val TAMPER_TERMS = listOf(
+        "uninstall", "force stop", "use focusguard", "stop focusguard", "clear storage", "clear data",
+        "watches for endless short-video", // our accessibility description, shown on its on/off page
+    )
+
+    /** True on FocusGuard's own App info, Accessibility on/off page, or uninstall dialog. */
+    fun isTamper(text: String): Boolean {
+        val t = text.lowercase()
+        return "focusguard" in t && TAMPER_TERMS.any { it in t }
+    }
 
     /** viewIds is a lambda so the screen is only walked when the package alone doesn't decide. */
     fun isShortVideoFeed(pkg: String, viewIds: () -> Collection<String>): Boolean =

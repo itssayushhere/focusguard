@@ -20,4 +20,12 @@ class DetectorTest {
     @Test fun adultUrlDetected() = assertTrue(Detector.isAdult("https://www.PornHub.com/view"))
 
     @Test fun normalTextAllowed() = assertFalse(Detector.isAdult("Kotlin coroutines tutorial — Android Developers"))
+
+    @Test fun appInfoUninstallIsTamper() = assertTrue(Detector.isTamper("App info FocusGuard Open Uninstall Force stop"))
+
+    @Test fun accessibilityTogglePageIsTamper() = assertTrue(Detector.isTamper("FocusGuard Use FocusGuard FocusGuard shortcut"))
+
+    @Test fun otherAppInfoIsNotTamper() = assertFalse(Detector.isTamper("App info Chrome Open Uninstall Force stop"))
+
+    @Test fun appsListIsNotTamper() = assertFalse(Detector.isTamper("All apps Chrome FocusGuard Gmail"))
 }

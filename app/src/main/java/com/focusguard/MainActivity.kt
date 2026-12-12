@@ -25,7 +25,8 @@ class MainActivity : Activity() {
         val info = TextView(this).apply {
             text = "FocusGuard only wakes up inside the apps you tick below. It sends you home when you " +
                 "scroll Reels, Shorts or TikTok, or when adult content shows up.\n\nTick your browsers too, " +
-                "so the porn blocker works there."
+                "so the porn blocker works there.\n\nUnticking an app, turning FocusGuard off or uninstalling it " +
+                "makes you stop, wait 30 seconds and think first."
             setTextColor(Color.parseColor("#C8C8D0")); textSize = 15f; gravity = Gravity.CENTER
             setPadding(0, 0, 0, 24)
         }
@@ -45,7 +46,6 @@ class MainActivity : Activity() {
             addView(status); addView(info); addView(open); addView(header)
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
-        loadApps()
     }
 
     private fun loadApps() = Thread {
@@ -69,9 +69,17 @@ class MainActivity : Activity() {
         apps.forEachIndexed { i, (pkg, _) -> list.setItemChecked(i, pkg in watched) }
         list.setOnItemClickListener { _, _, i, _ ->
             val pkg = apps[i].first
-            if (list.isItemChecked(i)) watched += pkg else watched -= pkg
-            // Keep defaults that aren't installed, so they work if installed later.
-            WatchList.set(this, watched)
+            if (list.isItemChecked(i)) {
+                watched += pkg
+                // Keep defaults that aren't installed, so they work if installed later.
+                WatchList.set(this, watched)
+            } else {
+                // Unticking goes through the pause screen, which removes the app if you get through it.
+                list.setItemChecked(i, true)
+                startActivity(Intent(this, BlockActivity::class.java)
+                    .putExtra(BlockActivity.EXTRA_REASON, BlockActivity.REASON_UNTICK)
+                    .putExtra(BlockActivity.EXTRA_PKG, pkg))
+            }
         }
     }
 
@@ -79,6 +87,7 @@ class MainActivity : Activity() {
         super.onResume()
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.contains("$packageName/") == true
+        loadApps() // reload ticks: the pause screen may have removed one
         status.text = if (enabled) "✅ FocusGuard is ON" else "⚠️ FocusGuard is OFF"
     }
 }
