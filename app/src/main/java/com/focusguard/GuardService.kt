@@ -3,6 +3,8 @@ package com.focusguard
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -10,6 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 class GuardService : AccessibilityService() {
     private var lastBlock = 0L
     private var lastTextScan = 0L
+    private val handler = Handler(Looper.getMainLooper())
 
     // Held in a field: SharedPreferences keeps listeners weakly.
     private val watchListListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyWatchList() }
@@ -20,6 +23,7 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         WatchList.prefs(this).unregisterOnSharedPreferenceChangeListener(watchListListener)
         super.onDestroy()
     }
@@ -54,12 +58,17 @@ class GuardService : AccessibilityService() {
         } ?: return
 
         lastBlock = now
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        startActivity(
-            Intent(this, BlockActivity::class.java)
-                .putExtra(BlockActivity.EXTRA_REASON, reason)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        // Back first closes the video player: Home straight from a playing video makes YouTube and
+        // browsers shrink it into picture-in-picture instead of closing it.
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        handler.postDelayed({
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            startActivity(
+                Intent(this, BlockActivity::class.java)
+                    .putExtra(BlockActivity.EXTRA_REASON, reason)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }, BACK_DELAY_MS)
     }
 
     /** Walks the window tree (bounded) and returns (view ids, visible text). */
@@ -83,6 +92,7 @@ class GuardService : AccessibilityService() {
 
     companion object {
         private const val COOLDOWN_MS = 2_000L
+        private const val BACK_DELAY_MS = 300L
         private const val SCAN_INTERVAL_MS = 1_000L
         private const val MAX_NODES = 800
     }
