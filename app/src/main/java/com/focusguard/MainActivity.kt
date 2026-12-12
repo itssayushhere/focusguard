@@ -24,7 +24,7 @@ class MainActivity : Activity() {
     private lateinit var planner: Planner
     private lateinit var content: LinearLayout
     private lateinit var tabBar: LinearLayout
-    private var tab = TODAY
+    private var tab = GUARD
     private var apps: List<Pair<String, String>>? = null // (package, label), null while loading
     private var habitStart = LocalDate.now()
     private var habitEnd = YearMonth.now().atEndOfMonth()
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         planner = Planner.load(this)
-        tab = savedInstanceState?.getInt("tab") ?: TODAY
+        tab = savedInstanceState?.getInt("tab") ?: GUARD
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(Ui.dp(context, 20), Ui.dp(context, 16), Ui.dp(context, 20), Ui.dp(context, 32))
@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             else -> guard()
         }
         tabBar.removeAllViews()
-        listOf(TODAY to "Today", MONTH to "Month", GUARD to "Guard").forEach { (t, name) ->
+        listOf(GUARD to "Focus", TODAY to "Today", MONTH to "Month").forEach { (t, name) ->
             val b = Ui.button(this, name, primary = t == tab) { tab = t; render() }
             if (t != tab) { b.background = null; b.setTextColor(Ui.MUTED) }
             tabBar.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         content.addView(Ui.gap(this, 20))
         if (!serviceOn()) {
             section(Ui.card(this, "⚠ Protection offline", headingColor = Ui.SIGNAL).apply {
-                addView(Ui.body(context, "The scroll and porn blocker is off. Turn it on in the GUARD tab."))
+                addView(Ui.body(context, "The scroll and porn blocker is off. Turn it on in the FOCUS tab."))
             })
         }
 
@@ -245,7 +245,7 @@ class MainActivity : Activity() {
     // ---------- GUARD ----------
 
     private fun guard() {
-        intro("Shield // status", "Guard")
+        intro("Shield // status", "Focus")
         val user = Cloud.user(this)
         section(Ui.card(this, "Cloud backup", if (user != null) "■ synced" else "■ off",
             headingColor = if (user != null) Ui.CYAN else Ui.AMBER).apply {

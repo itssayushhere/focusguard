@@ -58,9 +58,9 @@ class ScreensTest {
                 Habit(7, "No porn", d.minusDays(3), d.plusDays(26), (0L..3L).map { d.minusDays(it) }.toMutableSet())),
         ).save(c)
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        shot(a, "1-today")
+        tab(a, "TODAY"); shot(a, "1-today")
         tab(a, "MONTH"); shot(a, "2-month")
-        tab(a, "GUARD"); shot(a, "3-guard")
+        tab(a, "FOCUS"); shot(a, "3-guard")
         assertTrue(a.window.decorView.isShown)
     }
 

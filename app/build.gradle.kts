@@ -22,6 +22,11 @@ android {
         versionName = "1.1"
     }
     signingConfigs {
+        // Committed on purpose: every build machine signs with the same key, so the SHA-1 registered in Firebase keeps matching.
+        if (file("debug.keystore").exists()) getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
         if (keystoreProps.isNotEmpty()) create("release") {
             storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
             storePassword = keystoreProps.getProperty("storePassword")
