@@ -42,8 +42,7 @@ class GuardService : AccessibilityService() {
 
         val reason = when {
             event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
-                // Only the scrolled view's own subtree: Snapchat's nav bar has a "spotlight" tab on every screen.
-                Detector.isShortVideoFeed(pkg) { collect(event.source ?: rootInActiveWindow).first } -> BlockActivity.REASON_SCROLL
+                Detector.isShortVideoFeed(pkg) { feedIds(event.source) } -> BlockActivity.REASON_SCROLL
             // Text scan walks the whole screen, so throttle it.
             now - lastTextScan > SCAN_INTERVAL_MS -> {
                 lastTextScan = now
@@ -72,6 +71,18 @@ class GuardService : AccessibilityService() {
         }, BACK_DELAY_MS)
     }
 
+    /**
+     * Ids of the scrolled view, what is inside it, and what it sits inside (Reels' "clips_viewer" wraps the pager).
+     * Not its siblings: Snapchat's nav bar has a "spotlight" tab on every screen.
+     */
+    private fun feedIds(source: AccessibilityNodeInfo?): List<String> {
+        source ?: return collect(rootInActiveWindow).first
+        val ids = collect(source).first.toMutableList()
+        var p = source.parent
+        while (p != null) { p.viewIdResourceName?.let { ids += it }; p = p.parent }
+        return ids
+    }
+
     /** Walks the window tree (bounded) and returns (view ids, visible text). */
     private fun collect(root: AccessibilityNodeInfo?): Pair<List<String>, String> {
         val ids = mutableListOf<String>()
@@ -81,12 +92,9 @@ class GuardService : AccessibilityService() {
         var visited = 0
         while (stack.isNotEmpty() && visited++ < MAX_NODES) {
             val n = stack.removeLast()
-            // Only what is on screen: Snapchat keeps its Spotlight and Discover pages loaded off screen.
-            if (n.isVisibleToUser) {
-                n.viewIdResourceName?.let { ids += it }
-                n.text?.let { text.append(it).append(' ') }
-                n.contentDescription?.let { text.append(it).append(' ') }
-            }
+            n.viewIdResourceName?.let { if (n.isVisibleToUser) ids += it } // Snapchat preloads Spotlight off screen
+            n.text?.let { text.append(it).append(' ') }
+            n.contentDescription?.let { text.append(it).append(' ') }
             for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
         }
         return ids to text.toString()
