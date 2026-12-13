@@ -125,13 +125,6 @@ object Ui {
             onLong?.let { f -> setOnLongClickListener { f(); true } }
         }
 
-    /** Segmented progress bar like the site's skill meters. */
-    fun meter(c: Context, done: Int, total: Int, segments: Int = 20) = TextView(c).apply {
-        val filled = if (total == 0) 0 else (done * segments / total).coerceIn(0, segments)
-        text = "▰".repeat(filled) + "▱".repeat(segments - filled)
-        setTextColor(CYAN); textSize = 11f; letterSpacing = 0.05f
-    }
-
     /** Dark status bar and padding for the bars (Android 15 draws apps edge to edge). */
     fun edgeToEdge(a: Activity, root: View) {
         @Suppress("DEPRECATION")
