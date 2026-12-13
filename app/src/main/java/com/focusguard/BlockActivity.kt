@@ -123,7 +123,7 @@ class BlockActivity : Activity() {
         giveUp.removeCallbacks(tick)
         if (pause) {
             phrase.text.clear()
-            secondsLeft = WAIT_SECONDS
+            secondsLeft = if (reason == REASON_GUARD) GUARD_WAIT_SECONDS else WAIT_SECONDS
             giveUp.postDelayed(tick, 1_000)
         }
         updateGiveUp()
@@ -160,6 +160,8 @@ class BlockActivity : Activity() {
         const val REASON_UNTICK = "untick" // unticking an app in the watch list, or removing a blocked word
         const val PHRASE = "I am sure and I will not regret this"
         private const val WAIT_SECONDS = 5 * 60
+        // Turning off or uninstalling: longer, so there is time to understand what you are about to undo.
+        private const val GUARD_WAIT_SECONDS = 10 * 60
         private const val UNLOCK_MS = 5 * 60_000L
     }
 }

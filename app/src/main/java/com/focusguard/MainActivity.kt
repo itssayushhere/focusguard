@@ -59,7 +59,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         loadApps() // reload ticks: the pause screen may have removed one
-        AdminReceiver.lockDown(this)
         render()
         Cloud.sync(this, planner) { planner = it; render() }
     }
@@ -285,8 +284,6 @@ class MainActivity : Activity() {
             })
             status("Scroll & porn blocker", on, "■ online", "■ offline")
             status("Uninstall lock", admin, "■ locked", "■ open")
-            val owner = AdminReceiver.isOwner(this@MainActivity)
-            status("Absolute lock", owner, "■ locked", "■ off")
             status("Power saving mode", battery, "■ survives", "■ stops it")
             addView(Ui.gap(context, 12))
             addView(Ui.button(context, if (on) "Accessibility settings" else "Turn on protection", primary = !on) {
@@ -312,25 +309,12 @@ class MainActivity : Activity() {
                             "Keeps FocusGuard on your phone through weak moments."))
                 })
             }
-            if (!owner) {
-                addView(Ui.gap(context, 8))
-                // Device owner can only be set over adb, and only while no accounts are on the phone.
-                addView(Ui.body(context, "For an uninstall lock that can't be switched off in Settings (and no safe mode), " +
-                    "remove your accounts from the phone, connect it to a computer with USB debugging on and run:\n\n" +
-                    "adb shell dpm set-device-owner $packageName/.AdminReceiver\n\nThen add your accounts back.", Ui.MUTED).apply {
-                    textSize = 13f; setTextIsSelectable(true)
-                })
-            } else if (WatchList.isUnlocked(this@MainActivity)) {
-                addView(Ui.gap(context, 8))
-                addView(Ui.button(context, "Remove absolute lock", primary = false) {
-                    AdminReceiver.release(this@MainActivity); render()
-                })
-            }
         })
         content.addView(Ui.body(this, "FocusGuard only wakes up inside the apps you tick. It closes Reels, Shorts and " +
             "TikTok when you scroll, and adult content when it shows up. Tick your browsers too.\n\n" +
-            "Unticking an app, turning FocusGuard off or uninstalling it makes you stop, wait 5:00 and think first.\n\n" +
-            "Super / maximum power saving freezes FocusGuard, so switching it on also needs the 5:00 pause. " +
+            "Unticking an app makes you stop, wait 5:00 and think first. Turning FocusGuard off or uninstalling it " +
+            "makes you wait 10:00.\n\n" +
+            "Super / maximum power saving freezes FocusGuard, so switching it on also needs the 10:00 pause. " +
             "If you use it anyway, add FocusGuard to its allowed apps.",
             Ui.MUTED).apply { textSize = 14f })
         content.addView(Ui.gap(this, 20))

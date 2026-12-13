@@ -31,7 +31,6 @@ class GuardService : AccessibilityService() {
     override fun onServiceConnected() {
         WatchList.prefs(this).registerOnSharedPreferenceChangeListener(watchListListener)
         registerReceiver(installReceiver, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
-        AdminReceiver.lockDown(this)
         applyWatchList()
     }
 
