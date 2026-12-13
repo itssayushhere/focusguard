@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         loadApps() // reload ticks: the pause screen may have removed one
+        AdminReceiver.lockDown(this)
         render()
         Cloud.sync(this, planner) { planner = it; render() }
     }
@@ -284,6 +285,8 @@ class MainActivity : Activity() {
             })
             status("Scroll & porn blocker", on, "■ online", "■ offline")
             status("Uninstall lock", admin, "■ locked", "■ open")
+            val owner = AdminReceiver.isOwner(this@MainActivity)
+            status("Absolute lock", owner, "■ locked", "■ off")
             status("Power saving mode", battery, "■ survives", "■ stops it")
             addView(Ui.gap(context, 12))
             addView(Ui.button(context, if (on) "Accessibility settings" else "Turn on protection", primary = !on) {
@@ -309,13 +312,30 @@ class MainActivity : Activity() {
                             "Keeps FocusGuard on your phone through weak moments."))
                 })
             }
+            if (!owner) {
+                addView(Ui.gap(context, 8))
+                // Device owner can only be set over adb, and only while no accounts are on the phone.
+                addView(Ui.body(context, "For an uninstall lock that can't be switched off in Settings (and no safe mode), " +
+                    "remove your accounts from the phone, connect it to a computer with USB debugging on and run:\n\n" +
+                    "adb shell dpm set-device-owner $packageName/.AdminReceiver\n\nThen add your accounts back.", Ui.MUTED).apply {
+                    textSize = 13f; setTextIsSelectable(true)
+                })
+            } else if (WatchList.isUnlocked(this@MainActivity)) {
+                addView(Ui.gap(context, 8))
+                addView(Ui.button(context, "Remove absolute lock", primary = false) {
+                    AdminReceiver.release(this@MainActivity); render()
+                })
+            }
         })
         content.addView(Ui.body(this, "FocusGuard only wakes up inside the apps you tick. It closes Reels, Shorts and " +
             "TikTok when you scroll, and adult content when it shows up. Tick your browsers too.\n\n" +
-            "Unticking an app, turning FocusGuard off or uninstalling it makes you stop, wait 1:30 and think first.",
+            "Unticking an app, turning FocusGuard off or uninstalling it makes you stop, wait 5:00 and think first.\n\n" +
+            "Super / maximum power saving freezes FocusGuard, so switching it on also needs the 5:00 pause. " +
+            "If you use it anyway, add FocusGuard to its allowed apps.",
             Ui.MUTED).apply { textSize = 14f })
         content.addView(Ui.gap(this, 20))
 
+        blockedWords()
         val watched = WatchList.get(this)
         section(Ui.card(this, "Apps to watch", "${apps?.count { it.first in watched } ?: 0} watched").apply {
             val list = apps
@@ -323,6 +343,30 @@ class MainActivity : Activity() {
             // Watched apps first, so the important ones are at the top.
             list?.sortedBy { it.first !in watched }?.forEach { (pkg, label) ->
                 addView(Ui.checkRow(context, label, null, pkg in watched, onToggle = { toggleApp(pkg, label, pkg in watched) }))
+            }
+        })
+    }
+
+    /** Built-in words are only counted, not listed or removable; removing your own goes through the pause screen. */
+    private fun blockedWords() {
+        val mine = WatchList.userWords(this).sorted()
+        section(Ui.card(this, "Blocked words", "${Detector.DEFAULT_WORDS.size + mine.size} words").apply {
+            addView(Ui.body(context, "Any screen in a watched app showing one of these is closed, and any installed app " +
+                "named after one is blocked. ${Detector.DEFAULT_WORDS.size} built-in words (porn sites, Tango, eLive, " +
+                "hot pics…) are always on.", Ui.MUTED).apply { textSize = 13f })
+            addView(Ui.gap(context, 12))
+            addView(addRow("Add a word or phrase, e.g. hot pics") {
+                WatchList.setUserWords(this@MainActivity, WatchList.userWords(this@MainActivity) + it.lowercase())
+            })
+            mine.forEach { w ->
+                addView(Ui.body(context, "✕  $w").apply {
+                    setPadding(0, Ui.dp(context, 10), 0, Ui.dp(context, 10))
+                    setOnClickListener {
+                        startActivity(Intent(this@MainActivity, BlockActivity::class.java)
+                            .putExtra(BlockActivity.EXTRA_REASON, BlockActivity.REASON_UNTICK)
+                            .putExtra(BlockActivity.EXTRA_WORD, w))
+                    }
+                })
             }
         })
     }
@@ -340,7 +384,7 @@ class MainActivity : Activity() {
             .setMessage("Are you sure you want to do this? FocusGuard will step in whenever " +
                 "$label starts stealing your time or pulling you toward things you'll regret.\n\n" +
                 "Every no to a cheap dopamine hit is a yes to the person you want to become. " +
-                "Unticking it later will take 1:30 of waiting and thinking.")
+                "Unticking it later will take 5:00 of waiting and thinking.")
             .setPositiveButton("Confirm") { _, _ ->
                 // Keep defaults that aren't installed, so they work if installed later.
                 WatchList.set(this, WatchList.get(this) + pkg)

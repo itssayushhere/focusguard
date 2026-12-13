@@ -30,4 +30,14 @@ class DetectorTest {
     @Test fun appsListIsNotTamper() = assertFalse(Detector.isTamper("All apps Chrome FocusGuard Gmail"))
 
     @Test fun deviceAdminPageIsTamper() = assertTrue(Detector.isTamper("Device admin app FocusGuard Deactivate this device admin app"))
+
+    @Test fun builtInLiveAppNameBlocked() = assertTrue(Detector.isAdult("Tango- Live Stream & Video Chat"))
+
+    @Test fun wordOnlyMatchesAtWordStart() = assertFalse(Detector.isAdult("Track your delivery"))
+
+    @Test fun userWordBlocked() = assertTrue(Detector.isAdult("Some HOT PICS here", setOf("hot pics")))
+
+    @Test fun superPowerSavingSwitchIsTamper() = assertTrue(Detector.isTamper("Power saving Limit apps and Home screen"))
+
+    @Test fun normalBatteryPageIsNotTamper() = assertFalse(Detector.isTamper("Battery Power saving Background usage limits"))
 }

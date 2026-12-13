@@ -135,7 +135,7 @@ class BlockActivity : Activity() {
         giveUp.alpha = if (giveUp.isEnabled) 1f else 0.45f
         giveUp.text = when {
             secondsLeft > 0 -> "Think about it… %d:%02d".format(secondsLeft / 60, secondsLeft % 60)
-            reason == REASON_UNTICK -> "Stop watching this app"
+            reason == REASON_UNTICK -> if (intent.hasExtra(EXTRA_WORD)) "Unblock this word" else "Stop watching this app"
             else -> "Pause protection for 5 minutes"
         }
     }
@@ -143,6 +143,7 @@ class BlockActivity : Activity() {
     private fun giveUp() {
         if (reason == REASON_UNTICK) {
             intent.getStringExtra(EXTRA_PKG)?.let { WatchList.set(this, WatchList.get(this) - it) }
+            intent.getStringExtra(EXTRA_WORD)?.let { WatchList.setUserWords(this, WatchList.userWords(this) - it) }
         } else {
             WatchList.unlock(this, UNLOCK_MS)
         }
@@ -152,12 +153,13 @@ class BlockActivity : Activity() {
     companion object {
         const val EXTRA_REASON = "reason"
         const val EXTRA_PKG = "pkg"
+        const val EXTRA_WORD = "word"
         const val REASON_SCROLL = "scroll"
         const val REASON_ADULT = "adult"
         const val REASON_GUARD = "guard"   // trying to turn FocusGuard off or uninstall it
-        const val REASON_UNTICK = "untick" // unticking an app in the watch list
+        const val REASON_UNTICK = "untick" // unticking an app in the watch list, or removing a blocked word
         const val PHRASE = "I am sure and I will not regret this"
-        private const val WAIT_SECONDS = 90
+        private const val WAIT_SECONDS = 5 * 60
         private const val UNLOCK_MS = 5 * 60_000L
     }
 }

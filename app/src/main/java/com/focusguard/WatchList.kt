@@ -18,5 +18,13 @@ object WatchList {
 
     fun unlock(c: Context, ms: Long) = prefs(c).edit().putLong(UNLOCK_KEY, System.currentTimeMillis() + ms).apply()
 
+    /** Words the user added; the built-in ones always apply on top. */
+    fun userWords(c: Context): Set<String> = prefs(c).getStringSet(WORDS_KEY, null) ?: emptySet()
+
+    fun words(c: Context): Set<String> = Detector.DEFAULT_WORDS + userWords(c)
+
+    fun setUserWords(c: Context, words: Set<String>) = prefs(c).edit().putStringSet(WORDS_KEY, words.toSet()).apply()
+
     private const val UNLOCK_KEY = "unlock_until"
+    private const val WORDS_KEY = "words"
 }
