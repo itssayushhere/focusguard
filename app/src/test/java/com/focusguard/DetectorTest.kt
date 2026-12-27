@@ -40,4 +40,24 @@ class DetectorTest {
     @Test fun superPowerSavingSwitchIsTamper() = assertTrue(Detector.isTamper("Power saving Limit apps and Home screen"))
 
     @Test fun normalBatteryPageIsNotTamper() = assertFalse(Detector.isTamper("Battery Power saving Background usage limits"))
+
+    @Test fun superSaverTileIsRecognised() {
+        assertTrue(Detector.isSuperSaverTile("Super power saving mode"))
+        assertTrue(Detector.isSuperSaverTile("Super power saving mode, Off"))
+    }
+
+    // A notification or message that only mentions the mode must not close the shade.
+    @Test fun textMentioningSuperSaverIsNotTheTile() {
+        assertFalse(Detector.isSuperSaverTile("Super power saving mode is on"))
+        assertFalse(Detector.isSuperSaverTile("Power saving mode"))
+        assertFalse(Detector.isSuperSaverTile("try super power saving tonight"))
+    }
+
+    // A page that finishes loading within a second of the last scan must still be read.
+    @Test fun newScreenIsAlwaysScanned() = assertTrue(Detector.shouldScan(newScreen = true, now = 1_100, lastScan = 1_000))
+
+    @Test fun contentChangesAreThrottled() {
+        assertFalse(Detector.shouldScan(newScreen = false, now = 1_100, lastScan = 1_000))
+        assertTrue(Detector.shouldScan(newScreen = false, now = 2_100, lastScan = 1_000))
+    }
 }

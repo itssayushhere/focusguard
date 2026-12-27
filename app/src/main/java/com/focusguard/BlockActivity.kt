@@ -2,6 +2,7 @@ package com.focusguard
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.drawable.Animatable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -21,6 +22,8 @@ class BlockActivity : Activity() {
     private lateinit var reflect: TextView
     private lateinit var phrase: EditText
     private lateinit var giveUp: Button
+    private lateinit var logo: ImageView
+    private lateinit var picture: ImageView
     private var reason: String? = null
     private var secondsLeft = 0
     private val tick = object : Runnable {
@@ -57,6 +60,14 @@ class BlockActivity : Activity() {
         }
         giveUp = Ui.button(this, "", primary = false) { giveUp() }
         val c = this
+        logo = ImageView(this).apply { setImageResource(R.drawable.ic_logo) }
+        picture = ImageView(this).apply {
+            tag = "picture"
+            adjustViewBounds = true
+            setPadding(0, 0, 0, Ui.dp(context, 20))
+            // Leaves the message and buttons on the first screen.
+            maxHeight = resources.displayMetrics.heightPixels * 35 / 100
+        }
         val root = ScrollView(this).apply {
             setBackgroundColor(Ui.INK)
             isFillViewport = true
@@ -64,7 +75,8 @@ class BlockActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(Ui.dp(c, 24), Ui.dp(c, 32), Ui.dp(c, 24), Ui.dp(c, 32))
-                addView(ImageView(c).apply { setImageResource(R.drawable.ic_logo) }, LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)))
+                addView(logo, LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)))
+                addView(picture, LinearLayout.LayoutParams(-1, -2))
                 addView(kicker); addView(title)
                 addView(View(c).apply { setBackgroundColor(Ui.AMBER) }, LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 4)))
                 addView(Ui.gap(c, 28))
@@ -107,7 +119,12 @@ class BlockActivity : Activity() {
 
     private fun show(intent: Intent) {
         reason = intent.getStringExtra(EXTRA_REASON)
-        quote.text = Quotes.random()
+        quote.text = BlockMedia.message(this)
+        val drawable = BlockMedia.pictures(this).shuffled().firstNotNullOfOrNull { BlockMedia.load(it, 1440) }
+        picture.setImageDrawable(drawable)
+        picture.visibility = if (drawable != null) View.VISIBLE else View.GONE
+        logo.visibility = if (drawable != null) View.GONE else View.VISIBLE
+        (drawable as? Animatable)?.start()
         val pause = reason == REASON_GUARD || reason == REASON_UNTICK
         title.text = when (reason) {
             REASON_ADULT -> "Close it.\nYou are stronger than this urge."

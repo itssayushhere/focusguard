@@ -65,6 +65,20 @@ object Detector {
         return ("focusguard" in t && TAMPER_TERMS.any { it in t }) || SUPER_SAVER_TERMS.any { it in t }
     }
 
+    const val SYSTEM_UI = "com.android.systemui"
+
+    /**
+     * The quick settings tile itself, which switches the mode on in one tap. The whole label must be the mode's name,
+     * so a notification or message that only mentions it is left alone.
+     */
+    fun isSuperSaverTile(label: String): Boolean =
+        label.lowercase().substringBefore(',').trim().removeSuffix(" mode") in SUPER_SAVER_TERMS
+
+    /** A new screen is always read; the constant stream of content changes at most once a second. */
+    fun shouldScan(newScreen: Boolean, now: Long, lastScan: Long): Boolean = newScreen || now - lastScan > SCAN_INTERVAL_MS
+
+    const val SCAN_INTERVAL_MS = 1_000L
+
     /** viewIds is a lambda so the screen is only walked when the package alone doesn't decide. */
     fun isShortVideoFeed(pkg: String, viewIds: () -> Collection<String>): Boolean =
         pkg in SHORTS_APPS || viewIds().any { id -> SHORTS_VIEW_IDS.any { id.contains(it, ignoreCase = true) } }

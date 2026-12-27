@@ -7,6 +7,7 @@ An Android app that helps you quit doomscrolling and porn.
 
 Everything runs on the phone: no account, no internet, and nothing on your screen is sent anywhere.
 
+- **Your own block screen**: add pictures (GIFs move) and your own lines in the *Block screen* card. With none, the screens show quotes. The pictures stay inside the app and are left out of Android's backup.
 - **Ticking an app** asks you to confirm first, with a short motivational message.
 - **Hard to quit**: unticking an app, opening FocusGuard's App info (Uninstall / Force stop), its Accessibility on/off page, or the uninstall dialog sends you to a pause screen. It shows a quote, asks why you're doing this, then makes you wait (5:00 to untick, 10:00 to turn off or uninstall) and type *"I am sure and I will not regret this"*. Only then does it remove the tick, or let you turn FocusGuard off or uninstall it for the next 5 minutes.
 
@@ -17,12 +18,18 @@ Everything runs on the phone: no account, no internet, and nothing on your scree
 ## Only the apps you pick
 On the main screen, tick the apps to watch: social apps for the scroll blocker, browsers for the porn blocker. Common ones are ticked by default.
 Android delivers screen events **only from those apps** to FocusGuard, so in every other app it does nothing and uses no battery.
-There is no extra background service or notification: Android keeps the accessibility service running by itself and restarts it after a reboot.
+There is no notification. Android keeps the accessibility service running and restarts it after a reboot. Some power modes kill it and leave its switch on; to let FocusGuard switch itself back on (checked when you open it and every 15 minutes), run once from a computer:
+
+```
+adb shell pm grant com.focusguard android.permission.WRITE_SECURE_SETTINGS
+```
+
+Super power saving still stops it while the mode is on, unless FocusGuard is one of the mode's allowed apps.
 
 ## How it works
 An Android `AccessibilityService` (`GuardService`) reads the current screen:
 - scroll events + the view IDs of short-video players → block (`Detector.isShortVideoFeed`)
-- on-screen text, checked at most once a second → block if an adult term matches (`Detector.isAdult`)
+- on-screen text, checked at most once a second (and always on a new screen) → block if an adult term matches (`Detector.isAdult`)
 
 Battery: events come only from watched apps, at most 2 per second (`notificationTimeout`). The screen is only read when needed (never for TikTok scrolls), and each read stops at 800 elements.
 

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -15,6 +16,14 @@ import android.view.accessibility.AccessibilityNodeInfo
 class GuardService : AccessibilityService() {
     private var lastBlock = 0L
     private var lastTextScan = 0L
+    private var skippedPkg: String? = null
+    // Reads the screen once more after a skipped change, which may have been the last one.
+    private val rescan = Runnable {
+        val root = rootInActiveWindow ?: return@Runnable
+        val pkg = root.packageName?.toString() ?: return@Runnable
+        // Only the app whose change was skipped: switching away must not get an unticked app read.
+        if (pkg == skippedPkg) scanText(pkg)?.let { block(it) }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor() // in order: last change wins
     @Volatile private var words: Set<String> = Detector.DEFAULT_WORDS
@@ -29,12 +38,21 @@ class GuardService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        running = true
+        WatchList.prefs(this).edit().remove(Revive.REVIVING).apply()
+        ReviveJob.schedule(this)
         WatchList.prefs(this).registerOnSharedPreferenceChangeListener(watchListListener)
         registerReceiver(installReceiver, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") })
         applyWatchList()
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        running = false
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        running = false
         handler.removeCallbacksAndMessages(null)
         WatchList.prefs(this).unregisterOnSharedPreferenceChangeListener(watchListListener)
         runCatching { unregisterReceiver(installReceiver) }
@@ -53,12 +71,15 @@ class GuardService : AccessibilityService() {
         words = w
         blockedApps = named
         // Settings and the uninstaller are always watched, so turning us off or uninstalling hits the pause screen.
-        serviceInfo = serviceInfo.apply { packageNames = (WatchList.get(this@GuardService) + Detector.GUARD_PKGS + named).toTypedArray() }
+        // System UI is watched only for the super power saving tile.
+        val watched = WatchList.get(this@GuardService) + Detector.GUARD_PKGS + named + Detector.SYSTEM_UI
+        serviceInfo = serviceInfo.apply { packageNames = watched.toTypedArray() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) return
+        if (pkg == Detector.SYSTEM_UI) return closeSuperSaverTile()
         val now = SystemClock.uptimeMillis()
         if (now - lastBlock < COOLDOWN_MS) return
 
@@ -67,20 +88,55 @@ class GuardService : AccessibilityService() {
             event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
                 Detector.isShortVideoFeed(pkg) { feedIds(event.source) } -> BlockActivity.REASON_SCROLL
             // Text scan walks the whole screen, so throttle it.
-            now - lastTextScan > SCAN_INTERVAL_MS -> {
-                lastTextScan = now
-                val text = collect(rootInActiveWindow).second
-                when {
-                    pkg in Detector.GUARD_PKGS ->
-                        if (Detector.isTamper(text) && !WatchList.isUnlocked(this)) BlockActivity.REASON_GUARD else null
-                    Detector.isAdult(text, words) -> BlockActivity.REASON_ADULT
-                    else -> null
-                }
+            Detector.shouldScan(event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, now, lastTextScan) ->
+                scanText(pkg)
+            else -> {
+                skippedPkg = pkg
+                handler.removeCallbacks(rescan)
+                handler.postDelayed(rescan, Detector.SCAN_INTERVAL_MS)
+                null
             }
-            else -> null
         } ?: return
 
-        lastBlock = now
+        block(reason)
+    }
+
+    private fun scanText(pkg: String): String? {
+        lastTextScan = SystemClock.uptimeMillis()
+        val text = collect(rootInActiveWindow).second
+        return when {
+            pkg in Detector.GUARD_PKGS ->
+                if (Detector.isTamper(text) && !WatchList.isUnlocked(this)) BlockActivity.REASON_GUARD else null
+            Detector.isAdult(text, words) -> BlockActivity.REASON_ADULT
+            else -> null
+        }
+    }
+
+    /** Closes quick settings when the super power saving tile is on screen. */
+    // shortcut: a tap faster than the event (up to 500 ms) still gets through, and the tile's page is closed with it.
+    private fun closeSuperSaverTile() {
+        if (WatchList.isUnlocked(this)) return
+        val root = rootInActiveWindow ?: return
+        // The status bar sends events all the time; only the open shade is the active window.
+        if (root.packageName?.toString() != Detector.SYSTEM_UI) return
+        val stack = ArrayDeque(listOf(root))
+        var visited = 0
+        while (stack.isNotEmpty() && visited++ < MAX_NODES) {
+            val n = stack.removeLast()
+            val tile = n.isVisibleToUser && listOfNotNull(n.text, n.contentDescription)
+                .any { Detector.isSuperSaverTile(it.toString()) }
+            if (tile) {
+                performGlobalAction(
+                    if (Build.VERSION.SDK_INT >= 31) GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE else GLOBAL_ACTION_BACK)
+                return
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+        }
+    }
+
+    private fun block(reason: String) {
+        lastBlock = SystemClock.uptimeMillis()
+        handler.removeCallbacks(rescan)
         // Back closes the video player (Home from a playing video makes it picture-in-picture).
         // No Home here: Android blocks starting activities for ~5 s after Home, so the quote screen
         // covers the app instead and sends you home itself.
@@ -126,9 +182,11 @@ class GuardService : AccessibilityService() {
     override fun onInterrupt() {}
 
     companion object {
+        /** True while Android has the service connected; a killed process starts again as false. */
+        @Volatile var running = false
+
         private const val COOLDOWN_MS = 2_000L
         private const val BACK_DELAY_MS = 300L
-        private const val SCAN_INTERVAL_MS = 1_000L
         private const val MAX_NODES = 800
     }
 }
