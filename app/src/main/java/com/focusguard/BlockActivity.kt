@@ -129,11 +129,13 @@ class BlockActivity : Activity() {
         title.text = when (reason) {
             REASON_ADULT -> "Close it.\nYou are stronger than this urge."
             REASON_SCROLL -> "Stop watching this brain rot.\nFocus."
+            REASON_TIME -> "Time's up.\nYou set this limit for a reason."
             else -> "Wait.\nWhy are you doing this?"
         }.uppercase()
         kicker.text = when (reason) {
             REASON_ADULT -> "SIGNAL BLOCKED // ADULT CONTENT"
             REASON_SCROLL -> "SIGNAL BLOCKED // ENDLESS FEED"
+            REASON_TIME -> "LIMIT REACHED // DONE FOR TODAY"
             else -> "OVERRIDE REQUESTED // COOL DOWN"
         }
         for (v in listOf(reflect, phrase, giveUp)) v.visibility = if (pause) View.VISIBLE else View.GONE
@@ -152,7 +154,12 @@ class BlockActivity : Activity() {
         giveUp.alpha = if (giveUp.isEnabled) 1f else 0.45f
         giveUp.text = when {
             secondsLeft > 0 -> "Think about it… %d:%02d".format(secondsLeft / 60, secondsLeft % 60)
-            reason == REASON_UNTICK -> if (intent.hasExtra(EXTRA_WORD)) "Unblock this word" else "Stop watching this app"
+            reason == REASON_UNTICK -> when {
+                intent.hasExtra(EXTRA_WORD) -> "Unblock this word"
+                intent.hasExtra(EXTRA_MINUTES) -> "Allow ${Ui.duration(intent.getIntExtra(EXTRA_MINUTES, 0))} a day"
+                intent.hasExtra(EXTRA_TIMER) -> "Remove this limit"
+                else -> "Stop watching this app"
+            }
             else -> "Pause protection for 5 minutes"
         }
     }
@@ -160,6 +167,9 @@ class BlockActivity : Activity() {
     private fun giveUp() {
         if (reason == REASON_UNTICK) {
             intent.getStringExtra(EXTRA_PKG)?.let { WatchList.set(this, WatchList.get(this) - it) }
+            intent.getStringExtra(EXTRA_TIMER)?.let {
+                WatchList.setTimer(this, it, if (intent.hasExtra(EXTRA_MINUTES)) intent.getIntExtra(EXTRA_MINUTES, 0) else null)
+            }
             intent.getStringExtra(EXTRA_WORD)?.let { WatchList.setUserWords(this, WatchList.userWords(this) - it) }
         } else {
             WatchList.unlock(this, UNLOCK_MS)
@@ -171,10 +181,13 @@ class BlockActivity : Activity() {
         const val EXTRA_REASON = "reason"
         const val EXTRA_PKG = "pkg"
         const val EXTRA_WORD = "word"
+        const val EXTRA_TIMER = "timer"     // package whose daily limit is raised, or removed without EXTRA_MINUTES
+        const val EXTRA_MINUTES = "minutes"
         const val REASON_SCROLL = "scroll"
         const val REASON_ADULT = "adult"
+        const val REASON_TIME = "time"     // today's limit for the app is used up
         const val REASON_GUARD = "guard"   // trying to turn FocusGuard off or uninstall it
-        const val REASON_UNTICK = "untick" // unticking an app in the watch list, or removing a blocked word
+        const val REASON_UNTICK = "untick" // unticking an app in the watch list, removing a blocked word, or loosening a limit
         const val PHRASE = "I am sure and I will not regret this"
         private const val WAIT_SECONDS = 5 * 60
         // Turning off or uninstalling: longer, so there is time to understand what you are about to undo.

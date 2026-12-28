@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -28,6 +29,12 @@ class GuardService : AccessibilityService() {
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor() // in order: last change wins
     @Volatile private var words: Set<String> = Detector.DEFAULT_WORDS
     @Volatile private var blockedApps: Set<String> = emptySet() // installed apps named after a blocked word
+
+    @Volatile private var timers: Map<String, Int> = emptyMap() // package -> minutes a day
+    @Volatile private var timedOnly: Set<String> = emptySet() // has a limit but isn't watched: its screen is never read
+    private var timing: String? = null // the app on screen whose time is being counted
+    private var lastTick = 0L
+    private val tick = Runnable { countTime() }
 
     // Held in a field: SharedPreferences keeps listeners weakly.
     private val watchListListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> applyWatchList() }
@@ -73,7 +80,10 @@ class GuardService : AccessibilityService() {
         // Settings and the uninstaller are always watched, so turning us off or uninstalling hits the pause screen.
         // System UI is watched only for the super power saving tile.
         val watched = WatchList.get(this@GuardService) + Detector.GUARD_PKGS + named + Detector.SYSTEM_UI
-        serviceInfo = serviceInfo.apply { packageNames = watched.toTypedArray() }
+        val limits = WatchList.timers(this)
+        timedOnly = limits.keys - watched
+        timers = limits
+        serviceInfo = serviceInfo.apply { packageNames = (watched + limits.keys).toTypedArray() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -82,6 +92,15 @@ class GuardService : AccessibilityService() {
         if (pkg == Detector.SYSTEM_UI) return closeSuperSaverTile()
         val now = SystemClock.uptimeMillis()
         if (now - lastBlock < COOLDOWN_MS) return
+        // Only the app on screen: one in the background or in a small window sends events too.
+        if (pkg in timers && pkg != timing && rootInActiveWindow?.packageName?.toString() == pkg) {
+            if (isTimeUp(pkg)) return block(BlockActivity.REASON_TIME)
+            timing = pkg
+            lastTick = now
+            handler.removeCallbacks(tick)
+            handler.postDelayed(tick, TICK_MS)
+        }
+        if (pkg in timedOnly) return
 
         val reason = when {
             pkg in blockedApps -> BlockActivity.REASON_ADULT
@@ -99,6 +118,25 @@ class GuardService : AccessibilityService() {
         } ?: return
 
         block(reason)
+    }
+
+    private fun isTimeUp(pkg: String): Boolean {
+        val minutes = timers[pkg] ?: return false
+        return WatchList.usedMs(this, pkg) >= minutes * 60_000L
+    }
+
+    /** Runs only while an app with a limit is on screen; the app's next event starts it again. */
+    private fun countTime() {
+        val pkg = timing ?: return
+        val shown = rootInActiveWindow?.packageName?.toString() // null for a moment while a screen loads
+        if (pkg !in timers || (shown != null && shown != pkg) || !getSystemService(PowerManager::class.java).isInteractive) {
+            timing = null
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (shown != null) WatchList.addUsage(this, pkg, now - lastTick)
+        lastTick = now
+        if (shown != null && isTimeUp(pkg)) block(BlockActivity.REASON_TIME) else handler.postDelayed(tick, TICK_MS)
     }
 
     private fun scanText(pkg: String): String? {
@@ -137,6 +175,8 @@ class GuardService : AccessibilityService() {
     private fun block(reason: String) {
         lastBlock = SystemClock.uptimeMillis()
         handler.removeCallbacks(rescan)
+        handler.removeCallbacks(tick)
+        timing = null
         // Back closes the video player (Home from a playing video makes it picture-in-picture).
         // No Home here: Android blocks starting activities for ~5 s after Home, so the quote screen
         // covers the app instead and sends you home itself.
@@ -186,6 +226,7 @@ class GuardService : AccessibilityService() {
         @Volatile var running = false
 
         private const val COOLDOWN_MS = 2_000L
+        private const val TICK_MS = 5_000L
         private const val BACK_DELAY_MS = 300L
         private const val MAX_NODES = 800
     }

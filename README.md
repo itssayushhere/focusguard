@@ -7,6 +7,7 @@ An Android app that helps you quit doomscrolling and porn.
 
 Everything runs on the phone: no account, no internet, and nothing on your screen is sent anywhere.
 
+- **Daily time limits**: every app row has a second tick, *+ TIMER* (none set by default). Pick the hours and minutes allowed per day; when they run out the app stays closed until midnight. Works with or without the first tick. Setting or lowering a limit is instant; raising or removing one goes through the 5:00 pause screen.
 - **Your own block screen**: add pictures (GIFs move) and your own lines in the *Block screen* card. With none, the screens show quotes. The pictures stay inside the app and are left out of Android's backup.
 - **Ticking an app** asks you to confirm first, with a short motivational message.
 - **Hard to quit**: unticking an app, opening FocusGuard's App info (Uninstall / Force stop), its Accessibility on/off page, or the uninstall dialog sends you to a pause screen. It shows a quote, asks why you're doing this, then makes you wait (5:00 to untick, 10:00 to turn off or uninstall) and type *"I am sure and I will not regret this"*. Only then does it remove the tick, or let you turn FocusGuard off or uninstall it for the next 5 minutes.
@@ -48,6 +49,7 @@ Open FocusGuard → **Open accessibility settings** → FocusGuard → turn it o
 On Android 13+, sideloaded apps may need: App info → ⋮ → *Allow restricted settings* first.
 
 ## Limits
+- Time limits count only the app you are using, in 5-second steps, not one playing in a small floating window. The day follows the phone's clock, so changing the date resets the count.
 - Xiaomi/MIUI and some other phones block apps from opening screens in the background: if the quote screen doesn't show, allow FocusGuard *Display pop-up windows while running in the background* (App info → Other permissions).
 - Porn detection is text-based (words and domains); it does not look at images.
 - Reels/Shorts are detected by the apps' internal view IDs, which can change when those apps update. If blocking stops, update `SHORTS_VIEW_IDS`.

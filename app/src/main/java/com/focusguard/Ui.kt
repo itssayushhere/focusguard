@@ -125,6 +125,22 @@ object Ui {
             onLong?.let { f -> setOnLongClickListener { f(); true } }
         }
 
+    /** Second tick on an app row: amber with the daily limit when set, an empty outline when not. */
+    fun timerTick(c: Context, title: String, minutes: Int?, onClick: () -> Unit) = label(c, minutes?.let { "✓ ${duration(it)}" } ?: "+ Timer", if (minutes != null) INK else MUTED).apply {
+        textSize = 11f; letterSpacing = 0.05f; gravity = Gravity.CENTER
+        background = if (minutes != null) Cut(AMBER, 0, 10f) else Cut(INK3, AMBER and 0x66FFFFFF, 10f)
+        minWidth = dp(c, 84); minHeight = dp(c, 48)
+        contentDescription = if (minutes != null) "$title limit: ${duration(minutes)} a day" else "Set a daily limit for $title"
+        setOnClickListener { onClick() }
+    }
+
+    /** 95 -> "1h 35m". */
+    fun duration(minutes: Int) = when {
+        minutes < 60 -> "${minutes}m"
+        minutes % 60 == 0 -> "${minutes / 60}h"
+        else -> "${minutes / 60}h ${minutes % 60}m"
+    }
+
     /** Dark status bar and padding for the bars (Android 15 draws apps edge to edge). */
     fun edgeToEdge(a: Activity, root: View) {
         @Suppress("DEPRECATION")

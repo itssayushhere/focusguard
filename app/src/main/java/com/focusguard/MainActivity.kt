@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.ScrollView
 import android.widget.Toast
 import kotlin.concurrent.thread
@@ -156,12 +157,21 @@ class MainActivity : Activity() {
         blockedWords()
         blockScreen()
         val watched = WatchList.get(this)
+        val timers = WatchList.timers(this)
         section(Ui.card(this, "Apps to watch", "${apps?.count { it.first in watched } ?: 0} watched").apply {
+            addView(Ui.body(context, "Tick the box to block Reels, Shorts and porn in an app. Tap + TIMER to limit how long " +
+                "you can use it each day; when the time is up it stays closed until midnight. " +
+                "You can use one, both or neither. Raising or removing a limit needs the 5:00 pause.", Ui.MUTED).apply { textSize = 13f })
+            addView(Ui.gap(context, 8))
             val list = apps
             if (list == null) addView(Ui.body(context, "Loading apps…", Ui.MUTED))
-            // Watched apps first, so the important ones are at the top.
-            list?.sortedBy { it.first !in watched }?.forEach { (pkg, label) ->
-                addView(Ui.checkRow(context, label, null, pkg in watched, onToggle = { toggleApp(pkg, label, pkg in watched) }))
+            // Picked apps first, so the important ones are at the top.
+            list?.sortedBy { it.first !in watched && it.first !in timers }?.forEach { (pkg, label) ->
+                val limit = timers[pkg]
+                val used = limit?.let { "${Ui.duration((WatchList.usedMs(context, pkg) / 60_000).toInt())} of ${Ui.duration(it)} used" }
+                addView(Ui.checkRow(context, label, used, pkg in watched, onToggle = { toggleApp(pkg, label, pkg in watched) }).apply {
+                    addView(Ui.timerTick(context, label, limit) { editTimer(pkg, label, limit) })
+                })
             }
         })
     }
@@ -265,6 +275,33 @@ class MainActivity : Activity() {
                 render()
             }
             .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** Setting or lowering a limit is instant; raising or removing one goes through the pause screen. */
+    private fun editTimer(pkg: String, label: String, limit: Int?) {
+        val builder = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        fun picker(max: Int, start: Int, unit: String) = NumberPicker(builder.context).apply {
+            maxValue = max; value = start; setFormatter { "$it $unit" }
+        }
+        val hours = picker(23, (limit ?: 30) / 60, "h")
+        val minutes = picker(59, (limit ?: 30) % 60, "min")
+        fun loosen(newLimit: Int?) = startActivity(Intent(this, BlockActivity::class.java)
+            .putExtra(BlockActivity.EXTRA_REASON, BlockActivity.REASON_UNTICK)
+            .putExtra(BlockActivity.EXTRA_TIMER, pkg)
+            .apply { newLimit?.let { putExtra(BlockActivity.EXTRA_MINUTES, it) } })
+        builder.setTitle("$label: time allowed each day")
+            .setMessage("When it runs out, $label stays closed until midnight. 0 keeps it closed all day. " +
+                "Raising or removing the limit later takes 5:00 of waiting and thinking.")
+            .setView(LinearLayout(builder.context).apply { gravity = Gravity.CENTER; addView(hours); addView(minutes) })
+            .setPositiveButton("Save") { _, _ ->
+                hours.clearFocus(); minutes.clearFocus() // takes over a number still being typed
+                val chosen = hours.value * 60 + minutes.value
+                if (limit != null && chosen > limit) loosen(chosen)
+                else { WatchList.setTimer(this, pkg, chosen); render() }
+            }
+            .setNegativeButton("Cancel", null)
+            .apply { if (limit != null) setNeutralButton("Remove limit") { _, _ -> loosen(null) } }
             .show()
     }
 
