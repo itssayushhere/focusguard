@@ -107,13 +107,13 @@ class MainActivity : Activity() {
                 addView(Ui.label(context, if (ok) okText else badText, if (ok) Ui.CYAN else Ui.SIGNAL))
             })
             status("Scroll & porn blocker", on, "■ online", if (stopped) "■ stopped" else "■ offline")
-            status("Uninstall lock", admin, "■ locked", "■ open")
+            if (BuildConfig.GUARDED) status("Uninstall lock", admin, "■ locked", "■ open")
             status("Normal power saving", battery, "■ survives", "■ stops it")
-            status("Self-restart", restart, "■ ready", "■ not set up")
+            if (BuildConfig.GUARDED) status("Self-restart", restart, "■ ready", "■ not set up")
             if (stopped) {
                 addView(Ui.body(context, "The phone stopped FocusGuard. Turn it off and on again in Accessibility.", Ui.SIGNAL))
             }
-            if (!restart) {
+            if (BuildConfig.GUARDED && !restart) {
                 addView(Ui.body(context, "To let FocusGuard restart itself, run once from a computer:\n" +
                     "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS", Ui.MUTED).apply {
                     textSize = 13f
@@ -122,19 +122,21 @@ class MainActivity : Activity() {
             }
             addView(Ui.gap(context, 12))
             addView(Ui.button(context, if (on) "Accessibility settings" else "Turn on protection", primary = !on) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                if (on) startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else askConsent()
             })
             if (!battery) {
                 addView(Ui.gap(context, 8))
                 addView(Ui.button(context, "Keep running in power saving") {
+                    // Asking directly needs a permission the Play build doesn't have; there the user picks us from the list.
                     try {
+                        if (!BuildConfig.GUARDED) throw ActivityNotFoundException()
                         startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
                     } catch (e: ActivityNotFoundException) {
                         startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                     }
                 })
             }
-            if (!admin) {
+            if (BuildConfig.GUARDED && !admin) {
                 addView(Ui.gap(context, 8))
                 addView(Ui.button(context, "Lock uninstall (device admin)") {
                     startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -147,10 +149,11 @@ class MainActivity : Activity() {
         })
         content.addView(Ui.body(this, "FocusGuard only wakes up inside the apps you tick. It closes Reels, Shorts and " +
             "TikTok when you scroll, and adult content when it shows up. Tick your browsers too.\n\n" +
-            "Unticking an app makes you stop, wait 5:00 and think first. Turning FocusGuard off or uninstalling it " +
-            "makes you wait 10:00.\n\n" +
+            "Unticking an app makes you stop, wait 5:00 and think first." +
+            (if (BuildConfig.GUARDED) " Turning FocusGuard off or uninstalling it makes you wait 10:00." else "") + "\n\n" +
             "Super / maximum power saving stops FocusGuard unless it is one of that mode's allowed apps. " +
-            "Add it now: turn the mode on, tap Edit and add FocusGuard. Switching the mode on needs the 10:00 pause.",
+            "Add it now: turn the mode on, tap Edit and add FocusGuard." +
+            (if (BuildConfig.GUARDED) " Switching the mode on needs the 10:00 pause." else ""),
             Ui.MUTED).apply { textSize = 14f })
         content.addView(Ui.gap(this, 20))
 
@@ -174,6 +177,30 @@ class MainActivity : Activity() {
                 })
             }
         })
+        content.addView(Ui.button(this, "Privacy policy", primary = false) { showPrivacy() })
+    }
+
+    /** Google Play requires this consent before accessibility is switched on. */
+    private fun askConsent() {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("How FocusGuard uses accessibility")
+            .setMessage("FocusGuard uses Android's Accessibility API to see which app is open and to read the text and " +
+                "layout on screen in the apps you tick. It needs this to close Reels, Shorts and adult content. " +
+                "In apps you set a limit for, it also counts how long you use them.\n\n" +
+                "What it reads is checked on your phone and thrown away. It is never saved, sent or shared. " +
+                "Only the minutes used today are kept, on this phone.\n\n" +
+                "You can switch it off at any time in Accessibility settings.")
+            .setPositiveButton("I agree") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNegativeButton("No thanks", null)
+            .show()
+    }
+
+    private fun showPrivacy() {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Privacy policy")
+            .setMessage(resources.openRawResource(R.raw.privacy).bufferedReader().use { it.readText() })
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     /** Built-in words are only counted, not listed or removable; removing your own goes through the pause screen. */
@@ -309,7 +336,7 @@ class MainActivity : Activity() {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val list = packageManager.queryIntentActivities(launcher, 0)
             .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
-            .filter { it.first != packageName }
+            .filter { it.first != packageName && (BuildConfig.GUARDED || it.first !in Detector.GUARD_PKGS) }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
         runOnUiThread { apps = list; render() }

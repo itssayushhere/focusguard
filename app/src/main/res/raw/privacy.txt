@@ -1,0 +1,21 @@
+FocusGuard privacy policy
+Last updated: 28 December 2026
+
+FocusGuard does not collect, send, sell or share any personal data. It has no account, no ads, no analytics and no internet permission.
+
+What it reads
+With your consent, FocusGuard uses Android's Accessibility API. In the apps you tick, it reads the text and layout on screen to recognise endless short-video feeds and adult content. In apps you set a time limit for, it checks which app is open and counts the time. It also reads the names of your installed apps, to show the list and to block apps named after a blocked word.
+
+What it keeps on your phone
+- the apps you ticked, your time limits and the time used today
+- the words and lines you added
+- copies of the pictures you chose for the block screen
+Screen content is checked in memory and is never saved.
+
+Android's own backup, if you have it on, may include these settings in your Google account. Your pictures are left out of it.
+
+Deleting your data
+Uninstalling FocusGuard, or clearing its storage in Android settings, deletes everything it keeps on your phone. You can withdraw consent at any time by switching FocusGuard off in Accessibility settings.
+
+Contact
+Use the developer email address on FocusGuard's Google Play page.

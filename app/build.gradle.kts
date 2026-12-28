@@ -12,13 +12,20 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.focusguard"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.focusguard"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        targetSdk = 36
+        versionCode = 6
+        versionName = "1.5"
+    }
+    buildFeatures { buildConfig = true }
+    // Google Play bans making an app hard to turn off or uninstall, so "play" ships without those guards.
+    flavorDimensions += "store"
+    productFlavors {
+        create("full") { isDefault = true; buildConfigField("boolean", "GUARDED", "true") }
+        create("play") { buildConfigField("boolean", "GUARDED", "false") }
     }
     signingConfigs {
         if (keystoreProps.isNotEmpty()) create("release") {

@@ -79,16 +79,20 @@ class GuardService : AccessibilityService() {
         blockedApps = named
         // Settings and the uninstaller are always watched, so turning us off or uninstalling hits the pause screen.
         // System UI is watched only for the super power saving tile.
-        val watched = WatchList.get(this@GuardService) + Detector.GUARD_PKGS + named + Detector.SYSTEM_UI
+        val system = Detector.GUARD_PKGS + Detector.SYSTEM_UI
+        fun allowed(pkgs: Set<String>) = if (BuildConfig.GUARDED) pkgs + system else pkgs - system
+        val watched = allowed(WatchList.get(this@GuardService) + named)
         val limits = WatchList.timers(this)
         timedOnly = limits.keys - watched
         timers = limits
-        serviceInfo = serviceInfo.apply { packageNames = (watched + limits.keys).toTypedArray() }
+        serviceInfo = serviceInfo.apply { packageNames = allowed(watched + limits.keys).toTypedArray() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) return
+        // The Play build must never get in the way of turning it off or uninstalling it, not even through a limit or word.
+        if (!BuildConfig.GUARDED && (pkg in Detector.GUARD_PKGS || pkg == Detector.SYSTEM_UI)) return
         if (pkg == Detector.SYSTEM_UI) return closeSuperSaverTile()
         val now = SystemClock.uptimeMillis()
         if (now - lastBlock < COOLDOWN_MS) return

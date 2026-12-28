@@ -40,10 +40,12 @@ Edit the lists in `app/src/main/java/com/focusguard/Detector.kt` to add apps, vi
 Needs Android Studio (or the Android SDK with `ANDROID_HOME` set).
 
 ```
-./gradlew assembleRelease   # needs release.jks + keystore.properties in the project root
-adb install app/build/outputs/apk/release/app-release.apk
+./gradlew assembleFullRelease   # needs release.jks + keystore.properties in the project root
+adb install app/build/outputs/apk/full/release/app-full-release.apk
 ./gradlew test   # detector unit tests
 ```
+
+There are two builds. `full` has everything above. `play` is for Google Play, which bans making an app hard to turn off or uninstall: it leaves out the uninstall lock, the turn-off guard and self-restart. See [play/SUBMIT.md](play/SUBMIT.md).
 
 Open FocusGuard → **Open accessibility settings** → FocusGuard → turn it on.
 On Android 13+, sideloaded apps may need: App info → ⋮ → *Allow restricted settings* first.

@@ -64,6 +64,7 @@ class ReviveJob : JobService() {
         private const val ID = 1
 
         fun schedule(c: Context) {
+            if (!BuildConfig.GUARDED) return // the Play build has no such service
             val jobs = c.getSystemService(JobScheduler::class.java)
             if (jobs.getPendingJob(ID) != null) return
             jobs.schedule(JobInfo.Builder(ID, ComponentName(c, ReviveJob::class.java))
